@@ -2,7 +2,11 @@ package ir.nicetime.app
 
 import java.time.LocalDate
 
-fun fa(s: String): String = s.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+@Volatile var curLang: String = "fa"
+
+fun faDigits(s: String): String = s.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+
+fun fa(s: String): String = if (curLang == "fa") faDigits(s) else s
 
 object Jalali {
     val months = listOf(
@@ -39,7 +43,7 @@ object Jalali {
 
     fun format(d: LocalDate): String {
         val (y, m, day) = fromGregorian(d)
-        return fa("$day ${months[m - 1]} $y")
+        return faDigits("$day ${months[m - 1]} $y")
     }
 
     private fun g2j(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {

@@ -39,6 +39,6 @@ object Haptic {
     fun tick(c: Context) {
         val v = c.getSystemService(Vibrator::class.java) ?: return
         if (!v.hasVibrator()) return
-        v.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE))
+        v.vibrate(VibrationEffect.createOneShot(30, if (v.hasAmplitudeControl()) 220 else VibrationEffect.DEFAULT_AMPLITUDE))
     }
 }

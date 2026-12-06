@@ -86,8 +86,11 @@ class AlarmReceiver : BroadcastReceiver() {
         val title = i.getStringExtra("title") ?: return
         val note = i.getStringExtra("note") ?: ""
         val nid = id.toInt()
+        val lang = Store.lang(c)
+        curLang = lang
+        val s = sFor(lang)
         val nm = c.getSystemService(NotificationManager::class.java)
-        val ch = NotificationChannel("nicetime", "یادآوری برنامه‌ها", NotificationManager.IMPORTANCE_HIGH)
+        val ch = NotificationChannel("nicetime", s.channel, NotificationManager.IMPORTANCE_HIGH)
         ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         nm.createNotificationChannel(ch)
 
@@ -105,7 +108,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val snoozeI = PendingIntent.getBroadcast(
             c, nid, Intent(c, ActionReceiver::class.java).setAction("ir.nicetime.app.SNOOZE").putExtra("id", id), flags
         )
-        val text = if (note.isBlank()) "الان موعدشه" else "الان موعدشه · ${fa(note)}"
+        val text = if (note.isBlank()) s.dueNow else "${s.dueNow} · ${fa(note)}"
         val n = Notification.Builder(c, "nicetime")
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(title).setContentText(text)
@@ -113,8 +116,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setFullScreenIntent(full, true)
             .setContentIntent(open).setAutoCancel(true)
-            .addAction(Notification.Action.Builder(0, "انجام شد", doneI).build())
-            .addAction(Notification.Action.Builder(0, "۱ ساعت بعد", snoozeI).build())
+            .addAction(Notification.Action.Builder(0, s.done, doneI).build())
+            .addAction(Notification.Action.Builder(0, s.snooze, snoozeI).build())
             .build()
         nm.notify(nid, n)
     }

@@ -44,6 +44,14 @@ object Store {
         sp(c).edit().putString("tasks", a.toString()).apply()
     }
 
+    fun lang(c: Context): String {
+        val v = sp(c).getString("lang", null)
+        if (v != null) return v
+        val sys = java.util.Locale.getDefault().language
+        return if (sys == "en" || sys == "de") sys else "fa"
+    }
+    fun setLang(c: Context, v: String) = sp(c).edit().putString("lang", v).apply()
+
     fun dark(c: Context): Boolean = sp(c).getBoolean("dark", false)
     fun setDark(c: Context, v: Boolean) = sp(c).edit().putBoolean("dark", v).apply()
 

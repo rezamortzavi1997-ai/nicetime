@@ -51,22 +51,27 @@ class AlertActivity : ComponentActivity() {
         val id = intent.getLongExtra("id", 0)
         val title = intent.getStringExtra("title") ?: ""
         val note = intent.getStringExtra("note") ?: ""
+        val lang = Store.lang(this)
+        curLang = lang
+        val s = sFor(lang)
         setContent {
             MaterialTheme(typography = vazirTypography()) {
             CompositionLocalProvider(
-                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalLayoutDirection provides (if (lang == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr),
+                LocalS provides sFor(lang),
+                LocalLang provides lang,
                 LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Vazir)
             ) {
                 Column(
                     Modifier.fillMaxSize().pattern(DarkPal).padding(24.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Nicetime · الان", color = DarkPal.sub, fontSize = 14.sp)
+                    Text(s.alertHeader, color = DarkPal.sub, fontSize = 14.sp)
                     Spacer(Modifier.height(16.dp))
                     Text(title, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (note.isBlank()) "الان موعدشه" else "الان موعدشه · ${fa(note)}",
+                        if (note.isBlank()) s.dueNow else "${s.dueNow} · ${fa(note)}",
                         color = Color(0xFFC9D6EA), fontSize = 18.sp, textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(40.dp))
@@ -74,12 +79,12 @@ class AlertActivity : ComponentActivity() {
                         onClick = { Haptic.tick(this@AlertActivity); Actions.done(this@AlertActivity, id); finish() },
                         Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BLUE, contentColor = Color.White)
-                    ) { Text("انجام شد", fontSize = 17.sp) }
+                    ) { Text(s.done, fontSize = 17.sp) }
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = { Haptic.tick(this@AlertActivity); Actions.snooze(this@AlertActivity, id); finish() },
                         Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)
-                    ) { Text("۱ ساعت بعد", fontSize = 17.sp, color = Color.White) }
+                    ) { Text(s.snooze, fontSize = 17.sp, color = Color.White) }
                 }
             }
             }
@@ -92,6 +97,8 @@ fun App() {
     val ctx = LocalContext.current
     var dark by remember { mutableStateOf(Store.dark(ctx)) }
     var cats by remember { mutableStateOf(Store.categories(ctx)) }
+    var lang by remember { mutableStateOf(Store.lang(ctx)) }
+    curLang = lang
     val tasks = remember { mutableStateListOf<Task>() }
     var screen by remember { mutableStateOf("home") }
     var editing by remember { mutableStateOf<Task?>(null) }
@@ -127,7 +134,9 @@ fun App() {
         typography = vazirTypography()
     ) {
         CompositionLocalProvider(
-            LocalLayoutDirection provides LayoutDirection.Rtl,
+            LocalLayoutDirection provides (if (lang == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr),
+                LocalS provides sFor(lang),
+                LocalLang provides lang,
             LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Vazir)
         ) {
             Box(Modifier.fillMaxSize().pattern(pal)) {
@@ -156,6 +165,7 @@ fun App() {
                     HomeScreen(
                         pal = pal, tasks = tasks, cats = cats, dark = dark,
                         onToggle = { dark = it; Store.setDark(ctx, it) },
+                        lang = lang, onLang = { lang = it; Store.setLang(ctx, it) },
                         onAdd = { editing = null; screen = "edit" },
                         onOpen = { editing = it; screen = "edit" },
                         onDone = { Actions.done(ctx, it.id); reload() }
