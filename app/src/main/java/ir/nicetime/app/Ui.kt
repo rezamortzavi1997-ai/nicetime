@@ -1,14 +1,20 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 
 package ir.nicetime.app
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,9 +32,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -36,6 +46,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 
 val BLUE = Color(0xFF1F6BFF)
+val DELETE_RED = Color(0xFFE53935)
 
 data class Pal(
     val dark: Boolean, val bg: Color, val dot: Color, val card: Color,
@@ -43,11 +54,11 @@ data class Pal(
 )
 
 val LightPal = Pal(
-    false, Color(0xFFEAF2FF), Color.White.copy(alpha = 0.7f), Color.White,
+    false, Color(0xFFEAF2FF), Color.White.copy(alpha = 0.7f), Color(0xFFF1F3F6),
     Color(0xFF14203A), Color(0xFF6B7A95), Color(0xFFE3EEFF)
 )
 val DarkPal = Pal(
-    true, Color(0xFF0B1220), Color(0xFF1E2D47), Color(0xFF14203A),
+    true, Color(0xFF0B1220), Color(0xFF1E2D47), Color(0xFF1C2433),
     Color(0xFFE6EDF5), Color(0xFF9FB0C4), Color(0xFF1B2F57)
 )
 
@@ -64,6 +75,18 @@ fun Modifier.pattern(p: Pal): Modifier = this.drawBehind {
         }
         y += step
     }
+}
+
+@Composable
+fun rememberTick(): () -> Unit {
+    val c = LocalContext.current
+    return remember(c) { { Haptic.tick(c) } }
+}
+
+@Composable
+fun tap(onClick: () -> Unit): () -> Unit {
+    val t = rememberTick()
+    return { t(); onClick() }
 }
 
 fun catIcon(c: String): ImageVector = when (c) {
@@ -87,7 +110,7 @@ private fun amberColors(p: Pal) =
 fun Pill(text: String, selected: Boolean, pal: Pal, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) BLUE else pal.card)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp)
+            .clickable(onClick = tap(onClick)).padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Text(text, fontSize = 13.sp, color = if (selected) Color.White else pal.sub)
     }
@@ -105,13 +128,14 @@ fun Header(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun ThemeToggle(dark: Boolean, onToggle: (Boolean) -> Unit) {
+    val tick = rememberTick()
     Row(
         Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.2f)).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Filled.LightMode, "روشن", tint = Color.White, modifier = Modifier.size(18.dp))
         Switch(
-            checked = dark, onCheckedChange = onToggle, modifier = Modifier.scale(0.75f),
+            checked = dark, onCheckedChange = { tick(); onToggle(it) }, modifier = Modifier.scale(0.75f),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF0F4FCC),
                 uncheckedThumbColor = BLUE, uncheckedTrackColor = Color.White,
@@ -135,7 +159,7 @@ fun HomeScreen(
         Column(Modifier.fillMaxSize()) {
             Header {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("nicetime", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                    Text("Nicetime", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     ThemeToggle(dark, onToggle)
                 }
                 Spacer(Modifier.height(6.dp))
@@ -163,7 +187,7 @@ fun HomeScreen(
         }
         Box(
             Modifier.align(Alignment.BottomStart).padding(20.dp).size(54.dp)
-                .clip(RoundedCornerShape(18.dp)).background(BLUE).clickable(onClick = onAdd),
+                .clip(RoundedCornerShape(18.dp)).background(BLUE).clickable(onClick = tap(onAdd)),
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Add, "برنامه جدید", tint = Color.White) }
     }
@@ -187,7 +211,7 @@ fun TaskCard(t: Task, pal: Pal, today: LocalDate, onOpen: () -> Unit, onDone: ()
         (if (t.note.isNotBlank()) " · " + fa(t.note) else "")
     Row(
         Modifier.fillMaxWidth().alpha(if (t.done) 0.55f else 1f).clip(RoundedCornerShape(16.dp))
-            .background(pal.card).clickable(onClick = onOpen).padding(10.dp),
+            .background(pal.card).clickable(onClick = tap(onOpen)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
@@ -204,7 +228,7 @@ fun TaskCard(t: Task, pal: Pal, today: LocalDate, onOpen: () -> Unit, onDone: ()
         Box(Modifier.clip(RoundedCornerShape(999.dp)).background(pill.second).padding(horizontal = 8.dp, vertical = 3.dp)) {
             Text(pill.first, color = pill.third, fontSize = 11.sp)
         }
-        if (!t.done) IconButton(onDone, Modifier.size(32.dp)) { Icon(Icons.Filled.Check, "انجام شد", tint = BLUE) }
+        if (!t.done) IconButton(tap(onDone), Modifier.size(32.dp)) { Icon(Icons.Filled.Check, "انجام شد", tint = BLUE) }
     }
 }
 
@@ -226,7 +250,7 @@ private fun Input(value: String, onChange: (String) -> Unit, hint: String, pal: 
 @Composable
 private fun IconField(icon: ImageVector, text: String, pal: Pal, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(pal.card).clickable(onClick = onClick).padding(12.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).background(pal.card).clickable(onClick = tap(onClick)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(icon, null, tint = BLUE, modifier = Modifier.size(20.dp))
@@ -254,12 +278,17 @@ fun EditScreen(
     Column(Modifier.fillMaxSize()) {
         Header {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت", tint = Color.White) }
+                IconButton(tap(onBack)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت", tint = Color.White) }
                 Text(
                     if (init == null) "برنامه جدید" else "ویرایش برنامه", color = Color.White,
                     fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f)
                 )
-                if (onDelete != null) IconButton(onDelete) { Icon(Icons.Filled.Delete, "حذف", tint = Color.White) }
+                if (onDelete != null) {
+                    Box(
+                        Modifier.size(38.dp).clip(CircleShape).background(Color.White).clickable(onClick = tap(onDelete)),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Delete, "حذف", tint = DELETE_RED, modifier = Modifier.size(22.dp)) }
+                }
             }
         }
         Column(
@@ -281,8 +310,8 @@ fun EditScreen(
             Input(note, { note = it }, "یادداشت یا مبلغ، اختیاری", pal)
         }
         Button(
-            onClick = {
-                if (title.isBlank()) { error = true; return@Button }
+            onClick = tap {
+                if (title.isBlank()) { error = true; return@tap }
                 onSave(
                     Task(
                         init?.id ?: Random.nextInt(1, 20_000_000).toLong(), title.trim(), cat,
@@ -296,23 +325,67 @@ fun EditScreen(
         ) { Text("ذخیره", fontSize = 15.sp, fontWeight = FontWeight.Medium) }
     }
 
-    if (showDate) JalaliDialog(pal, date, { date = it; showDate = false }) { showDate = false }
+    if (showDate) JalaliDialog(pal, date, { date = it; showDate = false; showTime = true }) { showDate = false }
     if (showTime) TimeDialog(pal, hour, minute, { h, m -> hour = h; minute = m; showTime = false }) { showTime = false }
     if (showCat) CategoryDialog(pal, { name -> onAddCat(name); cat = name; showCat = false }) { showCat = false }
 }
 
 @Composable
-private fun Stepper(text: String, pal: Pal, onUp: () -> Unit, onDown: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onUp) { Icon(Icons.Filled.KeyboardArrowUp, null, tint = BLUE) }
-        Text(text, color = pal.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(min = 56.dp), textAlign = TextAlign.Center)
-        IconButton(onDown) { Icon(Icons.Filled.KeyboardArrowDown, null, tint = BLUE) }
+fun ConfirmButton(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.clip(shape).border(1.5.dp, BLUE, shape).clickable(onClick = tap(onClick))
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+    ) { Text(text, color = BLUE, fontWeight = FontWeight.Medium) }
+}
+
+@Composable
+private fun CancelButton(pal: Pal, onClick: () -> Unit) {
+    TextButton(tap(onClick)) { Text("لغو", color = pal.sub) }
+}
+
+@Composable
+fun Wheel(items: List<String>, initial: Int, pal: Pal, modifier: Modifier = Modifier, onSelected: (Int) -> Unit) {
+    val itemH = 44.dp
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = initial.coerceIn(0, items.lastIndex))
+    val fling = rememberSnapFlingBehavior(state)
+    val tick = rememberTick()
+    val itemPx = with(LocalDensity.current) { itemH.toPx() }
+    val selected by remember {
+        derivedStateOf {
+            (state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > itemPx / 2) 1 else 0)
+                .coerceIn(0, items.lastIndex)
+        }
+    }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(selected) {
+        onSelected(selected)
+        if (first) first = false else tick()
+    }
+    val hi = if (pal.dark) Color(0xFF90B8FF) else BLUE
+    Box(modifier.height(itemH * 5), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(itemH).clip(RoundedCornerShape(12.dp)).background(pal.icBg))
+        LazyColumn(
+            state = state, flingBehavior = fling, modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = itemH * 2)
+        ) {
+            itemsIndexed(items) { i, s ->
+                Box(Modifier.height(itemH).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        s, fontSize = if (i == selected) 18.sp else 15.sp,
+                        fontWeight = if (i == selected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (i == selected) hi else pal.sub
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun JalaliDialog(pal: Pal, initial: LocalDate, onOk: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val (y0, m0, d0) = Jalali.fromGregorian(initial)
+    val years = (y0 - 3..y0 + 10).toList()
     var y by remember { mutableIntStateOf(y0) }
     var m by remember { mutableIntStateOf(m0) }
     var d by remember { mutableIntStateOf(d0) }
@@ -320,16 +393,16 @@ fun JalaliDialog(pal: Pal, initial: LocalDate, onOk: (LocalDate) -> Unit, onDism
         onDismissRequest = onDismiss, containerColor = pal.card,
         title = { Text("تاریخ", color = pal.text) },
         text = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Stepper(fa(d.toString()), pal, { d = if (d >= 31) 1 else d + 1 }, { d = if (d <= 1) 31 else d - 1 })
-                Stepper(Jalali.months[m - 1], pal, { m = if (m == 12) 1 else m + 1 }, { m = if (m == 1) 12 else m - 1 })
-                Stepper(fa(y.toString()), pal, { y++ }, { y-- })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Wheel((1..31).map { fa(it.toString()) }, d0 - 1, pal, Modifier.weight(1f)) { d = it + 1 }
+                Wheel(Jalali.months, m0 - 1, pal, Modifier.weight(1.4f)) { m = it + 1 }
+                Wheel(years.map { fa(it.toString()) }, 3, pal, Modifier.weight(1.2f)) { y = years[it] }
             }
         },
         confirmButton = {
-            TextButton({ onOk(Jalali.toGregorian(y, m, minOf(d, Jalali.monthLen(y, m)))) }) { Text("تأیید", color = BLUE) }
+            ConfirmButton("تأیید") { onOk(Jalali.toGregorian(y, m, minOf(d, Jalali.monthLen(y, m)))) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("لغو", color = pal.sub) } }
+        dismissButton = { CancelButton(pal, onDismiss) }
     )
 }
 
@@ -341,13 +414,16 @@ fun TimeDialog(pal: Pal, h0: Int, m0: Int, onOk: (Int, Int) -> Unit, onDismiss: 
         onDismissRequest = onDismiss, containerColor = pal.card,
         title = { Text("ساعت", color = pal.text) },
         text = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Stepper(fa("%02d".format(m)), pal, { m = (m + 5) % 60 }, { m = (m + 55) % 60 })
-                Stepper(fa("%02d".format(h)), pal, { h = (h + 1) % 24 }, { h = (h + 23) % 24 })
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Wheel((0..23).map { fa("%02d".format(it)) }, h0, pal, Modifier.weight(1f)) { h = it }
+                    Text(":", color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Wheel((0..59).map { fa("%02d".format(it)) }, m0, pal, Modifier.weight(1f)) { m = it }
+                }
             }
         },
-        confirmButton = { TextButton({ onOk(h, m) }) { Text("تأیید", color = BLUE) } },
-        dismissButton = { TextButton(onDismiss) { Text("لغو", color = pal.sub) } }
+        confirmButton = { ConfirmButton("تأیید") { onOk(h, m) } },
+        dismissButton = { CancelButton(pal, onDismiss) }
     )
 }
 
@@ -358,7 +434,7 @@ fun CategoryDialog(pal: Pal, onOk: (String) -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss, containerColor = pal.card,
         title = { Text("گروه جدید", color = pal.text) },
         text = { Input(name, { name = it }, "مثلاً خانواده", pal) },
-        confirmButton = { TextButton({ if (name.isNotBlank()) onOk(name.trim()) }) { Text("افزودن", color = BLUE) } },
-        dismissButton = { TextButton(onDismiss) { Text("لغو", color = pal.sub) } }
+        confirmButton = { ConfirmButton("افزودن") { if (name.isNotBlank()) onOk(name.trim()) } },
+        dismissButton = { CancelButton(pal, onDismiss) }
     )
 }

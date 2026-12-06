@@ -52,12 +52,16 @@ class AlertActivity : ComponentActivity() {
         val title = intent.getStringExtra("title") ?: ""
         val note = intent.getStringExtra("note") ?: ""
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MaterialTheme(typography = vazirTypography()) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Vazir)
+            ) {
                 Column(
                     Modifier.fillMaxSize().pattern(DarkPal).padding(24.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("nicetime · الان", color = DarkPal.sub, fontSize = 14.sp)
+                    Text("Nicetime · الان", color = DarkPal.sub, fontSize = 14.sp)
                     Spacer(Modifier.height(16.dp))
                     Text(title, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
@@ -67,16 +71,17 @@ class AlertActivity : ComponentActivity() {
                     )
                     Spacer(Modifier.height(40.dp))
                     Button(
-                        onClick = { Actions.done(this@AlertActivity, id); finish() },
+                        onClick = { Haptic.tick(this@AlertActivity); Actions.done(this@AlertActivity, id); finish() },
                         Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BLUE, contentColor = Color.White)
                     ) { Text("انجام شد", fontSize = 17.sp) }
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
-                        onClick = { Actions.snooze(this@AlertActivity, id); finish() },
+                        onClick = { Haptic.tick(this@AlertActivity); Actions.snooze(this@AlertActivity, id); finish() },
                         Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)
                     ) { Text("۱ ساعت بعد", fontSize = 17.sp, color = Color.White) }
                 }
+            }
             }
         }
     }
@@ -117,8 +122,14 @@ fun App() {
     BackHandler(enabled = screen != "home") { screen = "home" }
 
     val pal = if (dark) DarkPal else LightPal
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = BLUE) else lightColorScheme(primary = BLUE)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    MaterialTheme(
+        colorScheme = if (dark) darkColorScheme(primary = BLUE) else lightColorScheme(primary = BLUE),
+        typography = vazirTypography()
+    ) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides LayoutDirection.Rtl,
+            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Vazir)
+        ) {
             Box(Modifier.fillMaxSize().pattern(pal)) {
                 if (screen == "edit") {
                     EditScreen(
